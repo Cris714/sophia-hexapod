@@ -1,0 +1,70 @@
+# ROS 2 build, install, and log directories
+build/
+install/
+log/
+
+# ROS bag files
+*.mcap
+*.db3
+rosbag2_*/
+
+
+# Python bytecode and cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+nosetests.xml
+coverage.xml
+*.renpy-ccache
+
+# Python packaging and distributions
+dist/
+*.egg-info/
+.eggs/
+sdist/
+develop-eggs/
+downloads/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+
+# IDE and editor specifics
+.vscode/
+.idea/
+*.swp
+*~
+.project
+.pydevproject
+.settings/
+*.sublime-project
+*.sublime-workspace
+
+# OS-specific files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Documentation build
+docs/_build/
+
+# Local configuration files
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/

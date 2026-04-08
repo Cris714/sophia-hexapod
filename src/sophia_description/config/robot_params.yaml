@@ -1,0 +1,6 @@
+/**:
+  ros__parameters:
+    hip_length: 0.035
+    femur_length: 0.045
+    tibia_length: 0.090
+    chassis_radius: 0.060

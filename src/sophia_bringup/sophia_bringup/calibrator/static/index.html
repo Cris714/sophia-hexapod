@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hexapod Calibrator</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <h1>Hexapod Servo Calibrator</h1>
+        <p class="subtitle">Selecciona una articulacion para calibrar coxa, femur o tibia.</p>
+      </div>
+      <div class="actions">
+        <div id="sync-status" class="status syncing hidden">Sincronizando...</div>
+        <div id="status-badge" class="status disconnected">Buscando MCU...</div>
+        <button id="sync-btn" class="save-btn" type="button" style="background: linear-gradient(135deg, #125f94, #0e486b); box-shadow: 0 8px 18px rgba(11, 80, 126, 0.3);">Sincronizar a Robot</button>
+        <button id="save-btn" class="save-btn" type="button">Guardar y Sinc</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="stage">
+        <svg id="hexapod-svg" viewBox="0 0 900 700" role="img" aria-label="Hexapodo interactivo"></svg>
+      </section>
+
+      <aside class="panel" id="control-panel">
+        <div class="panel-empty" id="panel-empty">
+          Haz clic en una articulacion para abrir sus controles.
+        </div>
+
+        <div class="panel-content hidden" id="panel-content">
+          <h2 id="joint-title"></h2>
+          <p class="joint-code" id="joint-code"></p>
+          <div class="ready-state" id="ready-state">Pendiente de calibrar</div>
+
+          <label class="field-label" for="pin-input">Pin</label>
+          <input id="pin-input" type="number">
+
+          <div class="field-row">
+            <div>
+              <label class="field-label" for="min-angle-input">Angulo min</label>
+              <input id="min-angle-input" type="number">
+            </div>
+            <div>
+              <label class="field-label" for="max-angle-input">Angulo max</label>
+              <input id="max-angle-input" type="number">
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div>
+              <label class="field-label" for="min-pulse-input">Pulso min</label>
+              <input id="min-pulse-input" type="number">
+            </div>
+            <div>
+              <label class="field-label" for="max-pulse-input">Pulso max</label>
+              <input id="max-pulse-input" type="number">
+            </div>
+          </div>
+
+          <div class="angle-box">
+            <span>Angulo actual</span>
+            <strong id="angle-readout">90°</strong>
+          </div>
+
+          <div class="quick-angle-row">
+            <button id="angle-zero-btn" class="ghost-btn quick-btn" type="button">0°</button>
+            <button id="angle-ninety-btn" class="ghost-btn quick-btn" type="button">90°</button>
+            <button id="angle-plus-btn" class="ghost-btn quick-btn" type="button">+90°</button>
+            <button id="angle-minus-btn" class="ghost-btn quick-btn" type="button">-90°</button>
+          </div>
+
+          <label class="field-label" for="exact-angle-input">Angulo exacto</label>
+          <input id="exact-angle-input" type="number">
+
+          <input id="angle-slider" type="range" min="0" max="180" value="90">
+
+          <div style="margin-top: 20px; border-top: 1px solid #eee; padding-top: 15px;">
+            <div class="angle-box" style="margin-top: 0; margin-bottom: 12px; background: #fdfaf6; border-color: #e8dbcc;">
+              <span style="color: #6d5b4a;">Home actual</span>
+              <strong id="home-readout" style="color: #ab7f4c;">90°</strong>
+            </div>
+            <button id="set-home-btn" class="ghost-btn" style="width: 100%; margin-bottom: 10px;" type="button">Establecer nuevo home</button>
+          </div>
+
+          <div class="field-row">
+            <label class="field-label" for="relative-slider">Ajuste relativo (-90 a 90)</label>
+            <div style="display: flex; align-items: center; gap: 10px; width: 100%;">
+              <input id="relative-slider" type="range" min="-90" max="90" value="0" style="flex-grow: 1;">
+              <strong id="relative-readout" style="min-width: 40px; text-align: right;">0°</strong>
+            </div>
+          </div>
+
+          <div class="field-row" style="margin-bottom: 20px;">
+            <label class="checkbox-container">
+              <input type="checkbox" id="invert-checkbox">
+              <span class="checkmark"></span>
+              Invertir (espejo)
+            </label>
+          </div>
+
+          <div class="panel-actions">
+            <button id="center-btn" class="ghost-btn" type="button">Centrar al medio</button>
+            <button id="ready-btn" class="primary-btn" type="button">Marcar listo</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="/static/app.js?v=2" defer></script>
+</body>
+</html>

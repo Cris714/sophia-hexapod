@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Hexapod Teleop</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/nipplejs/0.10.1/nipplejs.min.js"></script>
+    <style>
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #1a1a1a;
+            color: white;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        #container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            justify-content: space-between;
+        }
+
+        #left-panel {
+            width: 50%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        .steady-row {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .joystick-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 5px;
+        }
+
+        .zone {
+            position: relative;
+        }
+
+        .zone-tiny {
+            width: 60px;
+            height: 60px;
+        }
+
+        .zone-large {
+            width: 150px;
+            height: 150px;
+        }
+
+        .btn-reset {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            cursor: pointer;
+            backdrop-filter: blur(2px);
+        }
+
+        .btn-reset:active {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .label {
+            position: absolute;
+            pointer-events: none;
+            font-size: 12px;
+            font-weight: bold;
+            color: rgba(255, 255, 255, 0.7);
+            z-index: 10;
+        }
+
+        #right-panel {
+            width: 50%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .zone,
+        .joystick-wrapper {
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="container">
+        <!-- LEFT PANEL -->
+        <div id="left-panel">
+            <!-- Top Row: Phi (Reset Top) and ThetaPsi (Reset Left) -->
+            <div class="steady-row">
+                <div class="joystick-wrapper" style="flex-direction: column; gap: 5px;">
+                    <button class="btn-reset" onclick="resetAxis('phi')" title="Reset Phi">⟲</button>
+                    <div id="zone_phi" class="zone zone-tiny">
+                        <span class="label" style="top:-5px; left:-5px;">&phi;</span>
+                    </div>
+                </div>
+
+                <div class="joystick-wrapper" style="gap: 5px;">
+                    <button class="btn-reset" onclick="resetAxis('thetapsi')" title="Reset Theta/Psi">⟲</button>
+                    <div id="zone_thetapsi" class="zone zone-tiny">
+                        <span class="label" style="top:-5px; left:-5px;">&theta;&psi;</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Middle Row: XZ (Reset Left) and Y (Reset Right) -->
+            <div class="steady-row">
+                <div class="joystick-wrapper" style="gap: 5px;">
+                    <button class="btn-reset" onclick="resetAxis('xz')" title="Reset X/Z">⟲</button>
+                    <div id="zone_xz" class="zone zone-tiny">
+                        <span class="label" style="top:-5px; left:-5px;">xz</span>
+                    </div>
+                </div>
+
+                <div class="joystick-wrapper" style="gap: 5px;">
+                    <div id="zone_y" class="zone zone-tiny">
+                        <span class="label" style="top:-5px; left:-5px;">y</span>
+                    </div>
+                    <button class="btn-reset" onclick="resetAxis('y')" title="Reset Y">⟲</button>
+                </div>
+            </div>
+
+            <!-- Bottom Row: Angular Speed -->
+            <div class="steady-row" style="margin-top: auto;">
+                <div class="joystick-wrapper">
+                    <div id="zone_ang" class="zone zone-large" style="width: 150px; height: 60px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL -->
+        <div id="right-panel">
+            <div class="joystick-wrapper">
+                <div id="zone_main" class="zone zone-large"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="status"
+        style="position:fixed; top:5px; left:50%; transform:translateX(-50%); font-size:10px; color:rgba(255,255,255,0.5); pointer-events:none;">
+        Connecting...</div>
+
+
+    <script>
+        const statusEl = document.getElementById('status');
+        const ws = new WebSocket(`ws://${window.location.host}/ws`);
+
+        ws.onopen = () => { statusEl.innerText = "Connected"; statusEl.style.color = "lightgreen"; };
+        ws.onclose = () => { statusEl.innerText = "Disconnected"; statusEl.style.color = "red"; };
+        ws.onerror = (e) => { statusEl.innerText = "Error: " + e.message; };
+
+        let state = {
+            yaw: 0.0, linear_speed: 0.0, angular_speed: 0.0,
+            steady_state: { x: 0.0, y: 0.0, z: 0.0, theta: 0.0, phi: 0.0, psi: 0.0 }
+        };
+
+        let last_sent_str = "";
+
+        function sendCmd() {
+            if (ws.readyState === WebSocket.OPEN) {
+                let rounded = {
+                    yaw: Number(state.yaw.toFixed(2)),
+                    linear_speed: Number(state.linear_speed.toFixed(2)),
+                    angular_speed: Number(state.angular_speed.toFixed(2)),
+                    steady_state: {
+                        x: Number(state.steady_state.x.toFixed(2)),
+                        y: Number(state.steady_state.y.toFixed(2)),
+                        z: Number(state.steady_state.z.toFixed(2)),
+                        theta: Number(state.steady_state.theta.toFixed(2)),
+                        phi: Number(state.steady_state.phi.toFixed(2)),
+                        psi: Number(state.steady_state.psi.toFixed(2))
+                    }
+                };
+                let cmd_str = JSON.stringify(rounded);
+                if (cmd_str !== last_sent_str) {
+                    ws.send(cmd_str);
+                    last_sent_str = cmd_str;
+                }
+            }
+        }
+
+        const color = 'rgba(255, 255, 255, 0.4)';
+
+        // Right Hand: Main (Yaw & Linear Speed)
+        const joyMain = nipplejs.create({
+            zone: document.getElementById('zone_main'),
+            mode: 'static', position: { left: '50%', top: '50%' },
+            color: color, size: 120, multitouch: true
+        });
+        joyMain.on('move', (evt, data) => {
+            // Map [0, 2pi] to [-pi, pi] then divide by pi to get [-1, 1]
+            let normalizedYaw = data.angle.radian;
+            if (normalizedYaw > Math.PI) normalizedYaw -= 2 * Math.PI;
+            state.yaw = normalizedYaw / Math.PI;
+
+            state.linear_speed = data.distance / 60.0;
+            sendCmd();
+        }).on('end', () => {
+            state.yaw = 0.0; state.linear_speed = 0.0; sendCmd();
+        });
+
+        // Left Bottom: Angular Speed (X Axis)
+        // --- Custom Lever Logic (Improved Multi-Touch Support) ---
+        class Lever {
+            constructor(containerId, axis, onChange, onEnd, restPosition = true) {
+                this.container = document.getElementById(containerId);
+                this.axis = axis; // 'x' or 'y'
+                this.value = 0;   // -1 to 1
+                this.restPosition = restPosition;
+                this.onChange = onChange;
+                this.onEnd = onEnd;
+                this.activeTouchId = null;
+
+                this.container.style.position = 'relative';
+                this.container.style.background = 'rgba(255, 255, 255, 0.1)';
+                this.container.style.borderRadius = '5px';
+                this.container.style.width = this.axis === 'x' ? '120px' : '30px';
+                this.container.style.height = this.axis === 'x' ? '30px' : '100px';
+                this.container.style.touchAction = 'none';
+
+                this.knob = document.createElement('div');
+                this.knob.style.width = '24px';
+                this.knob.style.height = '24px';
+                this.knob.style.backgroundColor = 'rgba(255, 255, 255, 0.6)';
+                this.knob.style.borderRadius = '50%';
+                this.knob.style.position = 'absolute';
+                this.knob.style.top = '50%';
+                this.knob.style.left = '50%';
+                this.knob.style.transform = 'translate(-50%, -50%)';
+                this.knob.style.cursor = 'pointer';
+                this.knob.style.pointerEvents = 'none';
+                this.container.appendChild(this.knob);
+
+                const handleMove = (e) => {
+                    const rect = this.container.getBoundingClientRect();
+                    let touch;
+                    if (e.touches) {
+                        for (let i = 0; i < e.touches.length; i++) {
+                            if (e.touches[i].identifier === this.activeTouchId) {
+                                touch = e.touches[i];
+                                break;
+                            }
+                        }
+                    } else {
+                        touch = e;
+                    }
+
+                    if (!touch) return;
+
+                    let val = 0;
+                    if (this.axis === 'x') {
+                        val = ((touch.clientX - rect.left) / rect.width) * 2 - 1;
+                    } else {
+                        val = - (((touch.clientY - rect.top) / rect.height) * 2 - 1);
+                    }
+                    this.setValue(Math.max(-1, Math.min(1, val)));
+                    if (e.cancelable) e.preventDefault();
+                };
+
+                const handleEnd = (e) => {
+                    if (e.touches && this.activeTouchId !== null) {
+                        for (let i = 0; i < e.touches.length; i++) {
+                            if (e.touches[i].identifier === this.activeTouchId) {
+                                return; // Still down
+                            }
+                        }
+                    }
+
+                    this.activeTouchId = null;
+                    window.removeEventListener('mousemove', handleMove);
+                    window.removeEventListener('mouseup', handleEnd);
+                    window.removeEventListener('touchmove', handleMove);
+                    window.removeEventListener('touchend', handleEnd);
+                    window.removeEventListener('touchcancel', handleEnd);
+                    if (this.restPosition) this.setValue(0);
+                    if (this.onEnd) this.onEnd();
+                };
+
+                this.container.addEventListener('mousedown', (e) => {
+                    this.activeTouchId = null;
+                    window.addEventListener('mousemove', handleMove);
+                    window.addEventListener('mouseup', handleEnd);
+                    handleMove(e);
+                });
+
+                this.container.addEventListener('touchstart', (e) => {
+                    if (this.activeTouchId !== null) return;
+                    const touch = e.changedTouches[0];
+                    this.activeTouchId = touch.identifier;
+                    window.addEventListener('touchmove', handleMove, { passive: false });
+                    window.addEventListener('touchend', handleEnd);
+                    window.addEventListener('touchcancel', handleEnd);
+                    handleMove(e);
+                    if (e.cancelable) e.preventDefault();
+                }, { passive: false });
+            }
+
+            setValue(v) {
+                this.value = v;
+                if (this.axis === 'x') {
+                    this.knob.style.left = `${(v + 1) / 2 * 100}%`;
+                } else {
+                    this.knob.style.top = `${(-v + 1) / 2 * 100}%`;
+                }
+                if (this.onChange) this.onChange(v);
+            }
+        }
+
+        // Initialize Levers
+        const leverPhi = new Lever('zone_phi', 'x', (v) => { steadyCache.phi.x = v; updateSteadyState(); }, null, false);
+        const leverY = new Lever('zone_y', 'y', (v) => { steadyCache.y.y = v; updateSteadyState(); }, null, false);
+        const leverAng = new Lever('zone_ang', 'x', (v) => { state.angular_speed = v; sendCmd(); }, () => { state.angular_speed = 0; sendCmd(); }, true);
+
+        // Steady State Holders (2D Joysticks still handled by NippleJS)
+        let createSteadyJoy = (id) => {
+            let options = {
+                zone: document.getElementById(`zone_${id}`),
+                mode: 'static', position: { left: '50%', top: '50%' },
+                color: color, size: 60, restPosition: false,
+                multitouch: true
+            };
+            return nipplejs.create(options);
+        };
+
+        const mgrThetaPsi = createSteadyJoy('thetapsi');
+        const mgrXZ = createSteadyJoy('xz');
+
+        // Track internal state per joystick manager
+        const steadyCache = {
+            phi: { x: 0, y: 0 },
+            thetapsi: { x: 0, y: 0 },
+            xz: { x: 0, y: 0 },
+            y: { x: 0, y: 0 }
+        };
+
+        function updateSteadyState() {
+            state.steady_state.phi = steadyCache.phi.x;
+            state.steady_state.theta = steadyCache.thetapsi.y;
+            state.steady_state.psi = -steadyCache.thetapsi.x;
+            state.steady_state.x = steadyCache.xz.x;
+            state.steady_state.z = -steadyCache.xz.y;
+            state.steady_state.y = steadyCache.y.y;
+            sendCmd();
+        }
+
+        const setupSteady = (mgr, key) => {
+            mgr.on('move', (evt, data) => {
+                steadyCache[key].x = data.vector.x;
+                steadyCache[key].y = data.vector.y;
+                updateSteadyState();
+            });
+        };
+
+        setupSteady(mgrThetaPsi, 'thetapsi');
+        setupSteady(mgrXZ, 'xz');
+
+        window.resetAxis = function (axisGrp) {
+            if (axisGrp === 'phi') leverPhi.setValue(0);
+            if (axisGrp === 'y') leverY.setValue(0);
+
+            if (axisGrp === 'thetapsi' || axisGrp === 'xz') {
+                const mgr = (axisGrp === 'thetapsi' ? mgrThetaPsi : mgrXZ);
+                const instance = mgr.get(0);
+                if (instance) {
+                    instance.frontPosition.x = 0;
+                    instance.frontPosition.y = 0;
+                    instance.ui.front.style.transform = `translate(0px, 0px)`;
+                }
+                steadyCache[axisGrp].x = 0;
+                steadyCache[axisGrp].y = 0;
+            }
+            updateSteadyState();
+        };
+
+    </script>
+</body>
+
+</html>
